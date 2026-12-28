@@ -964,6 +964,7 @@ function New-LabBaseImage
         [void] (New-Item -ItemType Directory -Force -Path (Split-Path -Path $Path -Parent))
         [void] (New-VHD -Path $partial -SizeBytes $SizeBytes -Dynamic)
         $disk = Mount-VHD -Path $partial -NoDriveLetter -Passthru | Get-Disk
+        $letters = @()
         try
         {
             $used = @([System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
@@ -1018,6 +1019,11 @@ function New-LabBaseImage
         }
         finally
         {
+            # Windows keeps a letter given to an EFI partition after the disk is gone.
+            foreach ($letter in $letters)
+            {
+                [void] (& mountvol.exe "${letter}:" /D)
+            }
             Dismount-VHD -Path $partial
         }
         Move-Item -LiteralPath $partial -Destination $Path
@@ -1085,6 +1091,7 @@ function New-LabVM
     $xml = ConvertTo-LabUnattendXml -Template $template -ComputerName $name -TimeZone $Config.Vm.TimeZone `
         -AdministratorPassword $SecretSet[$Domain.AdminSecret]
     $disk = Mount-VHD -Path $vhd -NoDriveLetter -Passthru | Get-Disk
+    $letter = $null
     try
     {
         $partition = Get-Partition -DiskNumber $disk.Number | Where-Object { $_.GptType -eq $script:GptTypeBasicData }
@@ -1097,6 +1104,10 @@ function New-LabVM
     }
     finally
     {
+        if ($letter)
+        {
+            [void] (& mountvol.exe "${letter}:" /D)
+        }
         Dismount-VHD -Path $vhd
     }
 
