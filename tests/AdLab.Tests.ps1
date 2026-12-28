@@ -246,3 +246,15 @@ Describe 'Get-LabVMOwnership' {
         Get-LabVMOwnership -Name 'DC1' -VmRoot $vmRoot | Should -Be 'Foreign'
     }
 }
+
+Describe 'Entry scripts' {
+    It '<Name> does not use $PSScriptRoot in a parameter default' -TestCases @(
+        @{ Name = 'New-AdLab.ps1' }, @{ Name = 'Start-AdLab.ps1' }, @{ Name = 'Stop-AdLab.ps1' },
+        @{ Name = 'Reset-AdLab.ps1' }, @{ Name = 'Remove-AdLab.ps1' }
+    ) {
+        param($Name)
+        # Windows PowerShell 5.1 can leave it empty there when the script is run with -File.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path -Path $root -ChildPath $Name), [ref] $null, [ref] $null)
+        $ast.ParamBlock.Extent.Text | Should -Not -Match 'PSScriptRoot'
+    }
+}

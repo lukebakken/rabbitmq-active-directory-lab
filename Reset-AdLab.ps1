@@ -11,19 +11,29 @@ update sequence numbers while the other DC remembers the newer ones, which
 breaks replication between them.
 
 .PARAMETER LabPath
-The lab directory that holds secrets.clixml.
+The lab directory that holds secrets.clixml. The default is
+lab next to this script.
 
 .PARAMETER ConfigPath
-The lab settings file.
+The lab settings file. The default is Lab.psd1 next to this script.
 #>
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
 param
 (
-    [string] $LabPath = (Join-Path -Path $PSScriptRoot -ChildPath 'lab'),
+    [string] $LabPath,
 
-    [string] $ConfigPath = (Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1')
+    [string] $ConfigPath
 )
 
+# Windows PowerShell 5.1 can leave $PSScriptRoot empty in parameter defaults.
+if (-not $LabPath)
+{
+    $LabPath = Join-Path -Path $PSScriptRoot -ChildPath 'lab'
+}
+if (-not $ConfigPath)
+{
+    $ConfigPath = Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1'
+}
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'

@@ -6,14 +6,19 @@
 Shuts down both domain controllers, the child domain first.
 
 .PARAMETER ConfigPath
-The lab settings file.
+The lab settings file. The default is Lab.psd1 next to this script.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param
 (
-    [string] $ConfigPath = (Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1')
+    [string] $ConfigPath
 )
 
+# Windows PowerShell 5.1 can leave $PSScriptRoot empty in parameter defaults.
+if (-not $ConfigPath)
+{
+    $ConfigPath = Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1'
+}
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'

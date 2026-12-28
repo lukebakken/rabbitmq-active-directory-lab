@@ -11,10 +11,11 @@ remove them. Only touches VMs whose disks are under the lab's vms directory,
 and only removes the switch when no other VM uses it.
 
 .PARAMETER LabPath
-The lab directory.
+The lab directory. The default is
+lab next to this script.
 
 .PARAMETER ConfigPath
-The lab settings file.
+The lab settings file. The default is Lab.psd1 next to this script.
 
 .PARAMETER IncludeBaseImages
 Also deletes the base images.
@@ -28,9 +29,9 @@ Also deletes the downloaded ISO.
 [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
 param
 (
-    [string] $LabPath = (Join-Path -Path $PSScriptRoot -ChildPath 'lab'),
+    [string] $LabPath,
 
-    [string] $ConfigPath = (Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1'),
+    [string] $ConfigPath,
 
     [switch] $IncludeBaseImages,
 
@@ -39,6 +40,15 @@ param
     [switch] $IncludeIso
 )
 
+# Windows PowerShell 5.1 can leave $PSScriptRoot empty in parameter defaults.
+if (-not $LabPath)
+{
+    $LabPath = Join-Path -Path $PSScriptRoot -ChildPath 'lab'
+}
+if (-not $ConfigPath)
+{
+    $ConfigPath = Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1'
+}
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'

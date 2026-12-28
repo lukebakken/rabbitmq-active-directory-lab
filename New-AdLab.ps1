@@ -14,10 +14,11 @@ Runs only this stage, after Preflight.
 
 .PARAMETER LabPath
 Where the ISO, base images, VMs, logs and secrets go. Must be on a local NTFS
-or ReFS drive.
+or ReFS drive. The default is
+lab next to this script.
 
 .PARAMETER ConfigPath
-The lab settings file.
+The lab settings file. The default is Lab.psd1 next to this script.
 
 .PARAMETER IsoPath
 An ISO to use instead of downloading one.
@@ -42,9 +43,9 @@ param
     [ValidateSet('Preflight', 'Iso', 'Secrets', 'BaseImage', 'Network', 'VMs', 'Forest', 'Child', 'Verify', 'HandOff', 'Baseline')]
     [string] $Stage,
 
-    [string] $LabPath = (Join-Path -Path $PSScriptRoot -ChildPath 'lab'),
+    [string] $LabPath,
 
-    [string] $ConfigPath = (Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1'),
+    [string] $ConfigPath,
 
     [string] $IsoPath,
 
@@ -53,6 +54,15 @@ param
     [switch] $DesktopExperience
 )
 
+# Windows PowerShell 5.1 can leave $PSScriptRoot empty in parameter defaults.
+if (-not $LabPath)
+{
+    $LabPath = Join-Path -Path $PSScriptRoot -ChildPath 'lab'
+}
+if (-not $ConfigPath)
+{
+    $ConfigPath = Join-Path -Path $PSScriptRoot -ChildPath 'Lab.psd1'
+}
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
