@@ -176,18 +176,18 @@ $Stages.Preflight = {
     {
         Write-Warning -Message "WSL isn't set to mirrored networking in $wslConfig, so WSL won't reach the lab. See README.md."
     }
-    Write-Information -MessageData "LabPath $LabPath, $freeGb GB free"
+    Write-LabMessage -Message "LabPath $LabPath, $freeGb GB free"
 }
 
 $Stages.Iso = {
     Write-LabStage -Name 'ISO'
     if ($IsoPath)
     {
-        Write-Information -MessageData (Get-LabIsoPath -Config $Config -LabPath $LabPath -IsoPath $IsoPath -IsoSha256 $IsoSha256)
+        Write-LabMessage -Message (Get-LabIsoPath -Config $Config -LabPath $LabPath -IsoPath $IsoPath -IsoSha256 $IsoSha256)
     }
     else
     {
-        Write-Information -MessageData (Save-LabIso -Config $Config -LabPath $LabPath)
+        Write-LabMessage -Message (Save-LabIso -Config $Config -LabPath $LabPath)
     }
 }
 
@@ -199,7 +199,7 @@ $Stages.Secrets = {
         $missing = @((Get-LabSecretSpec -Config $Config).Keys | Where-Object { -not $existing.ContainsKey($_) })
         if ($missing.Count -eq 0)
         {
-            Write-Information -MessageData "$SecretsPath exists"
+            Write-LabMessage -Message "$SecretsPath exists"
             return
         }
         $fresh = New-LabSecretSet -Config $Config
@@ -208,12 +208,12 @@ $Stages.Secrets = {
             $existing[$k] = $fresh[$k]
         }
         Save-LabSecretSet -SecretSet $existing -Path $SecretsPath
-        Write-Information -MessageData "Added $($missing -join ', ') to $SecretsPath"
+        Write-LabMessage -Message "Added $($missing -join ', ') to $SecretsPath"
     }
     else
     {
         Save-LabSecretSet -SecretSet (New-LabSecretSet -Config $Config) -Path $SecretsPath
-        Write-Information -MessageData "Wrote $SecretsPath"
+        Write-LabMessage -Message "Wrote $SecretsPath"
     }
     $script:SecretSet = $null
 }
@@ -222,12 +222,12 @@ $Stages.BaseImage = {
     Write-LabStage -Name "Base image ($Flavor)"
     if (Test-Path -LiteralPath $BaseImagePath)
     {
-        Write-Information -MessageData "$BaseImagePath exists"
+        Write-LabMessage -Message "$BaseImagePath exists"
         return
     }
     $iso = Get-LabIsoPath -Config $Config -LabPath $LabPath -IsoPath $IsoPath -IsoSha256 $IsoSha256
     New-LabBaseImage -IsoPath $iso -ImageName $Config.Images[$Flavor] -Path $BaseImagePath -SizeBytes $Config.Vm.DiskBytes
-    Write-Information -MessageData "Wrote $BaseImagePath"
+    Write-LabMessage -Message "Wrote $BaseImagePath"
 }
 
 $Stages.Network = {
@@ -259,7 +259,7 @@ $Stages.Network = {
     {
         throw "IP forwarding is enabled on $alias. Disable it: the DCs must not reach other networks."
     }
-    Write-Information -MessageData "$alias has $($Config.Network.HostAddress)/$($Config.Network.PrefixLength)"
+    Write-LabMessage -Message "$alias has $($Config.Network.HostAddress)/$($Config.Network.PrefixLength)"
 }
 
 $Stages.VMs = {
@@ -271,11 +271,11 @@ $Stages.VMs = {
             if ((Get-VM -Name $domain.VMName).State -eq 'Off')
             {
                 Start-VM -Name $domain.VMName
-                Write-Information -MessageData "$($domain.VMName) exists and was off; started it"
+                Write-LabMessage -Message "$($domain.VMName) exists and was off; started it"
             }
             else
             {
-                Write-Information -MessageData "$($domain.VMName) exists"
+                Write-LabMessage -Message "$($domain.VMName) exists"
             }
             continue
         }
@@ -286,7 +286,7 @@ $Stages.VMs = {
         }
         New-LabVM -Domain $domain -Config $Config -SecretSet (Get-SecretSet) -VmRoot $VmRoot -BaseImagePath $BaseImagePath `
             -TemplatePath (Join-Path -Path $PSScriptRoot -ChildPath 'templates\unattend.xml')
-        Write-Information -MessageData "$($domain.VMName) created and started"
+        Write-LabMessage -Message "$($domain.VMName) created and started"
     }
 }
 
@@ -297,7 +297,7 @@ $Stages.Forest = {
     Set-LabGuestAddress -Domain $Forest -Credential $cred -PrefixLength $Config.Network.PrefixLength -DnsServer @('127.0.0.1')
     if (-not (Test-LabDomainController -Domain $Forest -Credential $cred))
     {
-        Write-Information -MessageData 'Promoting to the forest root domain controller'
+        Write-LabMessage -Message 'Promoting to the forest root domain controller'
         $dsrm = Get-LabCredential -UserName 'dsrm' -SecretSet $secrets -SecretName $Config.Forest.DsrmSecret
         Install-LabForest -Domain $Forest -Credential $cred -DsrmCredential $dsrm
         Restart-LabVM -Name $Forest.VMName
@@ -306,7 +306,7 @@ $Stages.Forest = {
     Set-LabDomainPolicy -Domain $Forest -Credential $cred -LockoutPolicy $Config.LockoutPolicy -UpnSuffix $Config.Forest.UpnSuffixes
     Set-LabLdapSigning -Domain $Forest -Credential $cred
     Set-LabDomainAccount -Domain $Forest -Credential $cred -Config $Config -SecretSet $secrets |
-        ForEach-Object { Write-Information -MessageData ('{0}: {1}' -f $_.Account, $_.Result) }
+        ForEach-Object { Write-LabMessage -Message ('{0}: {1}' -f $_.Account, $_.Result) }
 }
 
 $Stages.Child = {
@@ -316,7 +316,7 @@ $Stages.Child = {
     Set-LabGuestAddress -Domain $Child -Credential $cred -PrefixLength $Config.Network.PrefixLength -DnsServer @($Forest.Address, '127.0.0.1')
     if (-not (Test-LabDomainController -Domain $Child -Credential $cred))
     {
-        Write-Information -MessageData 'Promoting to the child domain controller'
+        Write-LabMessage -Message 'Promoting to the child domain controller'
         $parentCred = Get-LabCredential -UserName ('Administrator@{0}' -f $Forest.DnsName) -SecretSet $secrets -SecretName $Forest.AdminSecret
         $dsrm = Get-LabCredential -UserName 'dsrm' -SecretSet $secrets -SecretName $Config.Child.DsrmSecret
         Install-LabChildDomain -Domain $Child -Parent $Forest -DomainLabel $Config.Child.DomainLabel -Credential $cred `
@@ -327,7 +327,7 @@ $Stages.Child = {
     Set-LabDomainPolicy -Domain $Child -Credential $cred -LockoutPolicy $Config.LockoutPolicy
     Set-LabLdapSigning -Domain $Child -Credential $cred
     Set-LabDomainAccount -Domain $Child -Credential $cred -Config $Config -SecretSet $secrets |
-        ForEach-Object { Write-Information -MessageData ('{0}: {1}' -f $_.Account, $_.Result) }
+        ForEach-Object { Write-LabMessage -Message ('{0}: {1}' -f $_.Account, $_.Result) }
 }
 
 $Stages.Verify = {
@@ -337,7 +337,7 @@ $Stages.Verify = {
     foreach ($endpoint in @(@($Forest.Address, 389), @($Forest.Address, 3268), @($Child.Address, 389)))
     {
         $open = Test-LabTcpPort -Address $endpoint[0] -Port $endpoint[1]
-        Write-Information -MessageData ('{0}:{1} reachable: {2}' -f $endpoint[0], $endpoint[1], $open)
+        Write-LabMessage -Message ('{0}:{1} reachable: {2}' -f $endpoint[0], $endpoint[1], $open)
         if (-not $open)
         {
             $failed++
@@ -352,7 +352,7 @@ $Stages.Verify = {
     {
         $cred = (Get-LabAdminCredential -Domain $domain -SecretSet $secrets)[0]
         $threshold = Get-LabLockoutThreshold -Domain $domain -Credential $cred
-        Write-Information -MessageData ('{0} lockout threshold: {1}' -f $domain.DnsName, $threshold)
+        Write-LabMessage -Message ('{0} lockout threshold: {1}' -f $domain.DnsName, $threshold)
         if ($threshold -ne $Config.LockoutPolicy.Threshold)
         {
             $failed++
@@ -363,13 +363,13 @@ $Stages.Verify = {
             $a = Get-LabAccount -Domain $domain -Credential $cred -SamAccountName $account.Sam
             if ($null -eq $a)
             {
-                Write-Information -MessageData "${label}: missing"
+                Write-LabMessage -Message "${label}: missing"
                 $failed++
                 continue
             }
             $ok = $a.Upn -eq $account.Upn -and $a.Enabled -and $a.PasswordNeverExpires -and -not $a.LockedOut
             $note = if ($ok) { '' } else { ' (NOT OK)' }
-            Write-Information -MessageData ('{0}: {1}, UPN {2}, msDS-PrincipalName {3}{4}' -f $label, $a.DN, $a.Upn, $a.PrincipalName, $note)
+            Write-LabMessage -Message ('{0}: {1}, UPN {2}, msDS-PrincipalName {3}{4}' -f $label, $a.DN, $a.Upn, $a.PrincipalName, $note)
             if (-not $ok)
             {
                 $failed++
@@ -396,7 +396,7 @@ $Stages.Verify = {
     {
         $r = Test-LabLdapEndpoint -Server $check[0] -Port $check[1] -Base $check[2] -Credential $lookupCred -Expected $check[3]
         $note = if ($r.Ok) { 'ok' } else { 'expected ' + ($check[3] -join ', ') }
-        Write-Information -MessageData ('{0} msDS-PrincipalName: {1} ({2})' -f $r.Endpoint, ($r.Names -join ', '), $note)
+        Write-LabMessage -Message ('{0} msDS-PrincipalName: {1} ({2})' -f $r.Endpoint, ($r.Names -join ', '), $note)
         if (-not $r.Ok)
         {
             throw 'An LDAP check failed.'
@@ -418,8 +418,8 @@ $Stages.HandOff = {
         throw "Writing ~/ad-lab-secrets.config in WSL failed with $LASTEXITCODE."
     }
     $escript = (& wsl.exe -e wslpath -a (Join-Path -Path $PSScriptRoot -ChildPath 'escript\adlab.escript')) -join ''
-    Write-Information -MessageData 'Wrote ~/ad-lab-secrets.config in WSL (mode 600). Check the lab from WSL with:'
-    Write-Information -MessageData "  escript '$escript' check ~/ad-lab-secrets.config"
+    Write-LabMessage -Message 'Wrote ~/ad-lab-secrets.config in WSL (mode 600). Check the lab from WSL with:'
+    Write-LabMessage -Message "  escript '$escript' check ~/ad-lab-secrets.config"
 }
 
 $Stages.Baseline = {
@@ -428,7 +428,7 @@ $Stages.Baseline = {
     $have = @($names | Where-Object { Get-VMSnapshot -VMName $_ -Name baseline -ErrorAction SilentlyContinue })
     if ($have.Count -eq 2)
     {
-        Write-Information -MessageData 'Both VMs have a baseline checkpoint'
+        Write-LabMessage -Message 'Both VMs have a baseline checkpoint'
         return
     }
     if ($have.Count -eq 1)
@@ -441,7 +441,7 @@ $Stages.Baseline = {
         Checkpoint-VM -Name $n -SnapshotName baseline
     }
     Start-LabDomainController -Forest $Forest -Child $Child -SecretSet (Get-SecretSet)
-    Write-Information -MessageData 'Checkpointed both VMs as baseline'
+    Write-LabMessage -Message 'Checkpointed both VMs as baseline'
 }
 
 $logDir = Join-Path -Path $LabPath -ChildPath 'logs'

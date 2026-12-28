@@ -722,7 +722,7 @@ function Write-LabStage
 {
     <#
     .SYNOPSIS
-    Writes a stage heading to the information stream.
+    Writes a stage heading.
     #>
     [CmdletBinding()]
     param
@@ -731,7 +731,30 @@ function Write-LabStage
         [string] $Name
     )
 
-    Write-Information -MessageData "`n== $Name"
+    Write-LabMessage -Message "`n== $Name"
+}
+
+function Write-LabMessage
+{
+    <#
+    .SYNOPSIS
+    Writes a progress message to the host and the information stream.
+
+    .DESCRIPTION
+    Uses Write-Host because Windows PowerShell 5.1 leaves Write-Information
+    output out of transcripts.
+    #>
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
+        Justification = 'Windows PowerShell 5.1 transcripts only record Write-Host.')]
+    param
+    (
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string] $Message
+    )
+
+    Write-Host -Object $Message
 }
 
 function Get-LabVMOwnership
@@ -860,7 +883,7 @@ function Save-LabIso
     }
     [void] (New-Item -ItemType Directory -Force -Path $dir)
     $partial = $path + '.partial'
-    Write-Information -MessageData "Downloading $($Config.Iso.Url)"
+    Write-LabMessage -Message "Downloading $($Config.Iso.Url)"
     try
     {
         Start-BitsTransfer -Source $Config.Iso.Url -Destination $partial
@@ -981,7 +1004,7 @@ function New-LabBaseImage
                 Remove-Item -LiteralPath $scriptFile -Force
             }
 
-            Write-Information -MessageData "Applying '$ImageName' (index $($match[0].Index))"
+            Write-LabMessage -Message "Applying '$ImageName' (index $($match[0].Index))"
             & dism.exe /English /Apply-Image "/ImageFile:$wim" "/Index:$($match[0].Index)" "/ApplyDir:${windows}:\" | Write-Verbose
             if ($LASTEXITCODE -ne 0)
             {

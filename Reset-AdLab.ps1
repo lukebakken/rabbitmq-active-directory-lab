@@ -67,4 +67,4 @@ foreach ($name in $names)
     Restore-VMSnapshot -VMName $name -Name baseline -Confirm:$false
 }
 Start-LabDomainController -Forest $forest -Child $child -SecretSet $secrets -Confirm:$false
-Write-Information -MessageData "$($forest.VMName) and $($child.VMName) are back at the baseline"
+Write-LabMessage -Message "$($forest.VMName) and $($child.VMName) are back at the baseline"

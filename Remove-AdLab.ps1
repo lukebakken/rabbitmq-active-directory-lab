@@ -130,5 +130,5 @@ foreach ($path in $extra)
 }
 if ($IncludeSecrets)
 {
-    Write-Information -MessageData 'Also delete ~/ad-lab-secrets.config in WSL.'
+    Write-LabMessage -Message 'Also delete ~/ad-lab-secrets.config in WSL.'
 }

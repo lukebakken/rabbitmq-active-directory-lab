@@ -45,4 +45,4 @@ $forest = Get-LabDomain -Config $config -NetbiosName $config.Forest.NetbiosName
 $child = Get-LabDomain -Config $config -NetbiosName $config.Child.NetbiosName
 $secrets = Read-LabSecretSet -Path (Join-Path -Path $LabPath -ChildPath 'secrets.clixml')
 Start-LabDomainController -Forest $forest -Child $child -SecretSet $secrets
-Write-Information -MessageData "$($forest.VMName) and $($child.VMName) are up"
+Write-LabMessage -Message "$($forest.VMName) and $($child.VMName) are up"

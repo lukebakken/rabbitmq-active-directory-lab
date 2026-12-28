@@ -50,6 +50,7 @@
         'Test-LabTcpPort',
         'Wait-LabDomain',
         'Wait-LabGuest',
+        'Write-LabMessage',
         'Write-LabStage'
     )
     CmdletsToExport      = @()
