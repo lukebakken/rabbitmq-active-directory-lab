@@ -1091,24 +1091,27 @@ function New-LabVM
     $xml = ConvertTo-LabUnattendXml -Template $template -ComputerName $name -TimeZone $Config.Vm.TimeZone `
         -AdministratorPassword $SecretSet[$Domain.AdminSecret]
     $disk = Mount-VHD -Path $vhd -NoDriveLetter -Passthru | Get-Disk
-    $letter = $null
+    # A folder rather than a drive letter, so that Explorer doesn't react to a new drive.
+    $mount = Join-Path -Path $dir -ChildPath 'mount'
+    [void] (New-Item -ItemType Directory -Force -Path $mount)
+    $partition = $null
     try
     {
         $partition = Get-Partition -DiskNumber $disk.Number | Where-Object { $_.GptType -eq $script:GptTypeBasicData }
-        $partition | Add-PartitionAccessPath -AssignDriveLetter
-        $letter = (Get-Partition -DiskNumber $disk.Number -PartitionNumber $partition.PartitionNumber).DriveLetter
-        $panther = '{0}:\Windows\Panther' -f $letter
+        $partition | Add-PartitionAccessPath -AccessPath $mount
+        $panther = Join-Path -Path $mount -ChildPath 'Windows\Panther'
         [void] (New-Item -ItemType Directory -Force -Path $panther)
         $utf8 = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
         [System.IO.File]::WriteAllText((Join-Path -Path $panther -ChildPath 'unattend.xml'), $xml, $utf8)
     }
     finally
     {
-        if ($letter)
+        if ($partition)
         {
-            [void] (& mountvol.exe "${letter}:" /D)
+            $partition | Remove-PartitionAccessPath -AccessPath $mount -ErrorAction SilentlyContinue
         }
         Dismount-VHD -Path $vhd
+        Remove-Item -LiteralPath $mount -Force -ErrorAction SilentlyContinue
     }
 
     [void] (New-VM -Name $name -Generation 2 -MemoryStartupBytes $Config.Vm.MemoryBytes -VHDPath $vhd `
