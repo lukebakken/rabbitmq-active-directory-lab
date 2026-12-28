@@ -955,7 +955,8 @@ function New-LabBaseImage
             throw "No image named '$ImageName' in $IsoPath. Available: $(($info | ForEach-Object { $_.Name }) -join '; ')"
         }
 
-        $partial = $Path + '.partial'
+        # New-VHD and Mount-VHD need the .vhdx extension.
+        $partial = [System.IO.Path]::ChangeExtension($Path, '.partial.vhdx')
         if (Test-Path -LiteralPath $partial)
         {
             Remove-Item -LiteralPath $partial -Force

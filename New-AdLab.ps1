@@ -73,6 +73,14 @@ $PSDefaultParameterValues = @{
     '*-Lab*:Verbose'           = ($VerbosePreference -eq 'Continue')
 }
 Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath 'lib\AdLab.psd1') -Force
+# Load these now, so that -Verbose doesn't list every function they export.
+foreach ($module in @('Hyper-V', 'Storage'))
+{
+    if (Get-Module -ListAvailable -Name $module)
+    {
+        Import-Module -Name $module -Verbose:$false
+    }
+}
 
 $LabPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LabPath)
 if ($LabPath.StartsWith('\\'))
