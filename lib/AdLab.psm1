@@ -967,6 +967,11 @@ function New-LabBaseImage
         try
         {
             $used = @([System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
+            # An elevated session doesn't see the drives mapped in the user's normal session.
+            if (Test-Path -LiteralPath 'HKCU:\Network')
+            {
+                $used += @(Get-ChildItem -LiteralPath 'HKCU:\Network' | ForEach-Object { $_.PSChildName.ToUpperInvariant() })
+            }
             $letters = @(Select-LabFreeDriveLetter -Used $used -Count 2)
             $system = $letters[0]
             $windows = $letters[1]
@@ -976,7 +981,6 @@ function New-LabBaseImage
                 'create partition efi size=260',
                 'format quick fs=fat32 label="System"',
                 "assign letter=$system",
-                'create partition msr size=16',
                 'create partition primary',
                 'format quick fs=ntfs label="Windows"',
                 "assign letter=$windows",
@@ -1003,7 +1007,10 @@ function New-LabBaseImage
             {
                 throw "dism.exe /Apply-Image failed with $LASTEXITCODE."
             }
-            & "${windows}:\Windows\System32\bcdboot.exe" "${windows}:\Windows" /s "${system}:" /f UEFI | Write-Verbose
+            # The image's bcdboot.exe loads the image's bcrypt.dll, which the host rejects with 0xC0E90002.
+            # cmd.exe merges stderr, because Windows PowerShell 5.1 turns redirected stderr into errors.
+            $bcdboot = Join-Path -Path ([Environment]::SystemDirectory) -ChildPath 'bcdboot.exe'
+            & cmd.exe /d /c "`"$bcdboot`" ${windows}:\Windows /s ${system}: /f UEFI /v 2>&1" | Write-Verbose
             if ($LASTEXITCODE -ne 0)
             {
                 throw "bcdboot.exe failed with $LASTEXITCODE."
