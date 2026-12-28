@@ -859,8 +859,6 @@ function Save-LabIso
     Downloads the evaluation ISO into LabPath\iso and checks its SHA-256.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleCommands', 'Start-BitsTransfer',
-        Justification = 'Windows client editions have BITS; the profiles lack the module.')]
     [OutputType([string])]
     param
     (
@@ -884,23 +882,17 @@ function Save-LabIso
     [void] (New-Item -ItemType Directory -Force -Path $dir)
     $partial = $path + '.partial'
     Write-LabMessage -Message "Downloading $($Config.Iso.Url)"
+    # Start-BitsTransfer fails with E_HANDLE in an elevated session, and the
+    # progress bar makes Invoke-WebRequest in Windows PowerShell 5.1 very slow.
+    $progress = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
     try
     {
-        Start-BitsTransfer -Source $Config.Iso.Url -Destination $partial
+        Invoke-WebRequest -Uri $Config.Iso.Url -OutFile $partial -UseBasicParsing
     }
-    catch
+    finally
     {
-        Write-Warning -Message "BITS failed ($($_.Exception.Message)), trying Invoke-WebRequest."
-        $progress = $ProgressPreference
-        $ProgressPreference = 'SilentlyContinue'
-        try
-        {
-            Invoke-WebRequest -Uri $Config.Iso.Url -OutFile $partial -UseBasicParsing
-        }
-        finally
-        {
-            $ProgressPreference = $progress
-        }
+        $ProgressPreference = $progress
     }
     $hash = (Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash
     if ($hash -ne $Config.Iso.Sha256)
