@@ -1,0 +1,8 @@
+# VMs, disks, the ISO, logs and the DPAPI-encrypted secrets.
+/lab/
+*.vhdx
+*.avhdx
+*.iso
+*.clixml
+# Secrets files for the escripts, if copied here by mistake.
+*secrets*.config
