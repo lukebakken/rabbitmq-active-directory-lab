@@ -53,15 +53,15 @@
 
     # Accounts that share a Secret share a password. Domain is the NetBIOS name.
     Accounts = @(
-        @{ Domain = 'AMER'; Name = 'User';      Sam = 'USER';      Upn = 'USER@amer.example.test';       Secret = 'amer' }
-        @{ Domain = 'AMER'; Name = 'svc';       Sam = 'svc';       Upn = 'svc@amer.example.test';        Secret = 'shared' }
-        @{ Domain = 'AMER'; Name = 'Alt';       Sam = 'alt';       Upn = 'alt@corp.example.test';        Secret = 'amer' }
-        @{ Domain = 'AMER'; Name = 'rmqlookup'; Sam = 'rmqlookup'; Upn = 'rmqlookup@amer.example.test';  Secret = 'rmqlookup' }
-        @{ Domain = 'AMER'; Name = 'JSmith';    Sam = 'jsmith';    Upn = 'john.smith@amer.example.test'; Secret = 'jsmith' }
-        @{ Domain = 'EMEA'; Name = 'User';      Sam = 'USER';      Upn = 'USER@emea.amer.example.test';  Secret = 'emea' }
-        @{ Domain = 'EMEA'; Name = 'svc';       Sam = 'svc';       Upn = 'svc@emea.amer.example.test';   Secret = 'shared' }
-        @{ Domain = 'EMEA'; Name = 'Jörg';      Sam = 'Jörg';      Upn = 'joerg@emea.amer.example.test'; Secret = 'emea' }
-        @{ Domain = 'EMEA'; Name = 'AJS';       Sam = 'ajs';       Upn = 'jsmith@amer.example.test';     Secret = 'ajs' }
+        @{ Domain = 'AMER'; Name = 'User'; Sam = 'USER'; Upn = 'USER@amer.example.test'; Secret = 'amer' }
+        @{ Domain = 'AMER'; Name = 'svc'; Sam = 'svc'; Upn = 'svc@amer.example.test'; Secret = 'shared' }
+        @{ Domain = 'AMER'; Name = 'Alt'; Sam = 'alt'; Upn = 'alt@corp.example.test'; Secret = 'amer' }
+        @{ Domain = 'AMER'; Name = 'rmqlookup'; Sam = 'rmqlookup'; Upn = 'rmqlookup@amer.example.test'; Secret = 'rmqlookup' }
+        @{ Domain = 'AMER'; Name = 'JSmith'; Sam = 'jsmith'; Upn = 'john.smith@amer.example.test'; Secret = 'jsmith' }
+        @{ Domain = 'EMEA'; Name = 'User'; Sam = 'USER'; Upn = 'USER@emea.amer.example.test'; Secret = 'emea' }
+        @{ Domain = 'EMEA'; Name = 'svc'; Sam = 'svc'; Upn = 'svc@emea.amer.example.test'; Secret = 'shared' }
+        @{ Domain = 'EMEA'; Name = 'Jörg'; Sam = 'Jörg'; Upn = 'joerg@emea.amer.example.test'; Secret = 'emea' }
+        @{ Domain = 'EMEA'; Name = 'AJS'; Sam = 'ajs'; Upn = 'jsmith@amer.example.test'; Secret = 'ajs' }
     )
 
     # The account the host and the escripts bind as to check the lab.

@@ -1,7 +1,13 @@
-﻿BeforeAll {
-    $root = Split-Path $PSScriptRoot -Parent
-    Import-Module (Join-Path $root 'lib/AdLab.psm1') -Force
-    $config = Get-LabConfig -Path (Join-Path $root 'Lab.psd1')
+﻿[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '', Justification = 'Pester BeforeAll variables are used in It blocks.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingComputerNameHardcoded', '', Justification = 'Test data.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseCompatibleCommands', '', Justification = 'Pester is not in the compatibility profiles.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Stand-ins for Hyper-V commands take their parameters.')]
+param()
+
+BeforeAll {
+    $root = Split-Path -Path $PSScriptRoot -Parent
+    Import-Module -Name (Join-Path -Path $root -ChildPath 'lib/AdLab.psd1') -Force
+    $config = Get-LabConfig -Path (Join-Path -Path $root -ChildPath 'Lab.psd1')
 }
 
 Describe 'Lab.psd1' {
@@ -33,20 +39,22 @@ Describe 'Get-LabDomain' {
 
 Describe 'Passwords' {
     It 'generates passwords that pass Test-LabPassword' {
-        foreach ($i in 1..50) {
-            $p = New-LabPassword -AvoidNames @('svc', 'USER')
-            Test-LabPassword -Password $p -AvoidNames @('svc', 'USER') | Should -BeTrue
+        foreach ($i in 1..50)
+        {
+            $p = New-LabPassword -AvoidName @('svc', 'USER')
+            Test-LabPassword -Password $p -AvoidName @('svc', 'USER') | Should -BeTrue
             $p.Length | Should -Be 20
         }
     }
 
     It 'rejects a password that contains a piece of an account name' {
-        Test-LabPassword -Password 'Abcdef1!xSvC9876543' -AvoidNames @('svc') | Should -BeFalse
-        Test-LabPassword -Password 'Abcdef1!xyz9876543' -AvoidNames @('svc') | Should -BeTrue
+        Test-LabPassword -Password 'Abcdef1!xSvC9876543' -AvoidName @('svc') | Should -BeFalse
+        Test-LabPassword -Password 'Abcdef1!xyz9876543' -AvoidName @('svc') | Should -BeTrue
     }
 
     It 'rejects characters that need quoting' {
-        foreach ($c in @('"', "'", '\', '<', '>', '&', '$', '`', ' ')) {
+        foreach ($c in @('"', "'", '\', '<', '>', '&', '$', '`', ' '))
+        {
             Test-LabPassword -Password ('Abcdef1!xyz98765' + $c) | Should -BeFalse
         }
     }
@@ -66,17 +74,18 @@ Describe 'Passwords' {
     }
 
     It 'round-trips through a SecureString' {
-        ConvertFrom-LabSecureString (ConvertTo-LabSecureString 'Abc123!x') | Should -BeExactly 'Abc123!x'
+        ConvertFrom-LabSecureString -SecureString (ConvertTo-LabSecureString -Text 'Abc123!x') | Should -BeExactly 'Abc123!x'
     }
 }
 
-Describe 'ConvertTo-UnattendXml' {
+Describe 'ConvertTo-LabUnattendXml' {
     BeforeAll {
-        $template = Get-Content -Path (Join-Path $root 'templates/unattend.xml') -Raw
+        $template = Get-Content -Path (Join-Path -Path $root -ChildPath 'templates/unattend.xml') -Raw
+        $password = ConvertTo-LabSecureString -Text 'Abc123!x'
     }
 
     It 'produces XML with the computer name and an encoded password' {
-        $xml = [xml] (ConvertTo-UnattendXml -Template $template -ComputerName 'DC1' -TimeZone 'UTC' -AdministratorPassword 'Abc123!x')
+        $xml = [xml] (ConvertTo-LabUnattendXml -Template $template -ComputerName 'DC1' -TimeZone 'UTC' -AdministratorPassword $password)
         $ns = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
         $ns.AddNamespace('u', 'urn:schemas-microsoft-com:unattend')
         $xml.SelectSingleNode('//u:ComputerName', $ns).InnerText | Should -Be 'DC1'
@@ -85,14 +94,14 @@ Describe 'ConvertTo-UnattendXml' {
     }
 
     It 'leaves no placeholders' {
-        ConvertTo-UnattendXml -Template $template -ComputerName 'DC1' -TimeZone 'UTC' -AdministratorPassword 'x' | Should -Not -Match '\{\{'
+        ConvertTo-LabUnattendXml -Template $template -ComputerName 'DC1' -TimeZone 'UTC' -AdministratorPassword $password | Should -Not -Match '\{\{'
     }
 }
 
-Describe 'ConvertTo-ErlangSecretFile' {
+Describe 'ConvertTo-LabErlangSecretFile' {
     It 'writes one ASCII binary per key' {
-        $s = @{ 'amer' = (ConvertTo-LabSecureString 'Abc123!x'); 'amer-admin' = (ConvertTo-LabSecureString 'Xyz789#q') }
-        $text = ConvertTo-ErlangSecretFile -Secrets $s -Keys @('amer', 'amer-admin')
+        $s = @{ 'amer' = (ConvertTo-LabSecureString -Text 'Abc123!x'); 'amer-admin' = (ConvertTo-LabSecureString -Text 'Xyz789#q') }
+        $text = ConvertTo-LabErlangSecretFile -SecretSet $s -Key @('amer', 'amer-admin')
         $text | Should -Match ([regex]::Escape('{"amer", <<"Abc123!x">>}'))
         $text | Should -Match ([regex]::Escape('{"amer-admin", <<"Xyz789#q">>}'))
         $text | Should -Match '\]\}\.\n$'
@@ -100,12 +109,12 @@ Describe 'ConvertTo-ErlangSecretFile' {
     }
 
     It 'refuses a password with a quote' {
-        $s = @{ 'amer' = (ConvertTo-LabSecureString 'Abc"123') }
-        { ConvertTo-ErlangSecretFile -Secrets $s -Keys @('amer') } | Should -Throw
+        $s = @{ 'amer' = (ConvertTo-LabSecureString -Text 'Abc"123') }
+        { ConvertTo-LabErlangSecretFile -SecretSet $s -Key @('amer') } | Should -Throw
     }
 }
 
-Describe 'ConvertFrom-DismWimInfo' {
+Describe 'ConvertFrom-LabDismWimInfo' {
     It 'reads index and name pairs' {
         $lines = @(
             'Deployment Image Servicing and Management tool',
@@ -120,28 +129,28 @@ Describe 'ConvertFrom-DismWimInfo' {
             'Name : Windows Server 2025 Datacenter Evaluation (Desktop Experience)',
             'Description : GUI',
             'The operation completed successfully.')
-        $images = @(ConvertFrom-DismWimInfo -Lines $lines)
+        $images = @(ConvertFrom-LabDismWimInfo -Line $lines)
         $images.Count | Should -Be 2
         $images[1].Index | Should -Be 4
         $images[1].Name | Should -Be 'Windows Server 2025 Datacenter Evaluation (Desktop Experience)'
     }
 }
 
-Describe 'Select-FreeDriveLetter' {
+Describe 'Select-LabFreeDriveLetter' {
     It 'picks letters from the end of the alphabet' {
-        Select-FreeDriveLetter -Used @('C', 'Z') -Count 2 | Should -Be @('Y', 'X')
+        Select-LabFreeDriveLetter -Used @('C', 'Z') -Count 2 | Should -Be @('Y', 'X')
     }
 }
 
-Describe 'Test-IPv4InSubnet' {
+Describe 'Test-LabIPv4InSubnet' {
     It 'matches inside the prefix only' {
-        Test-IPv4InSubnet -Address '10.77.0.200' -Network '10.77.0.1' -PrefixLength 24 | Should -BeTrue
-        Test-IPv4InSubnet -Address '10.77.1.1' -Network '10.77.0.1' -PrefixLength 24 | Should -BeFalse
-        Test-IPv4InSubnet -Address '10.77.1.1' -Network '10.77.0.1' -PrefixLength 16 | Should -BeTrue
+        Test-LabIPv4InSubnet -Address '10.77.0.200' -Network '10.77.0.1' -PrefixLength 24 | Should -BeTrue
+        Test-LabIPv4InSubnet -Address '10.77.1.1' -Network '10.77.0.1' -PrefixLength 24 | Should -BeFalse
+        Test-LabIPv4InSubnet -Address '10.77.1.1' -Network '10.77.0.1' -PrefixLength 16 | Should -BeTrue
     }
 }
 
-Describe 'Set-SecurityTemplateValue' {
+Describe 'Merge-LabSecurityTemplateValue' {
     BeforeAll {
         $key = 'MACHINE\System\CurrentControlSet\Services\NTDS\Parameters'
         $values = [ordered]@{ "$key\LDAPServerIntegrity" = '4,1'; "$key\LDAPServerEnforceIntegrity" = '4,0' }
@@ -149,7 +158,7 @@ Describe 'Set-SecurityTemplateValue' {
 
     It 'replaces an existing value and adds a missing one' {
         $lines = @('[Unicode]', 'Unicode=yes', '[Registry Values]', "$key\LDAPServerIntegrity=4,2", "$key\Other=4,1", '[Version]', 'Revision=1')
-        $new = Set-SecurityTemplateValue -Lines $lines -Values $values
+        $new = Merge-LabSecurityTemplateValue -Line $lines -Value $values
         $new | Should -Contain "$key\LDAPServerIntegrity=4,1"
         $new | Should -Contain "$key\LDAPServerEnforceIntegrity=4,0"
         $new | Should -Contain "$key\Other=4,1"
@@ -157,13 +166,83 @@ Describe 'Set-SecurityTemplateValue' {
     }
 
     It 'adds the section when it is missing' {
-        $new = Set-SecurityTemplateValue -Lines @('[Unicode]', 'Unicode=yes') -Values $values
+        $new = Merge-LabSecurityTemplateValue -Line @('[Unicode]', 'Unicode=yes') -Value $values
         $new | Should -Contain '[Registry Values]'
         $new | Should -Contain "$key\LDAPServerIntegrity=4,1"
     }
 
     It 'returns nothing when the values are already set' {
         $lines = @('[Registry Values]', "$key\LDAPServerEnforceIntegrity=4,0", "$key\LDAPServerIntegrity=4,1")
-        Set-SecurityTemplateValue -Lines $lines -Values $values | Should -BeNullOrEmpty
+        Merge-LabSecurityTemplateValue -Line $lines -Value $values | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'AdLab.psd1' {
+    It 'exports every function in AdLab.psm1' {
+        $manifest = Import-PowerShellDataFile -Path (Join-Path -Path $root -ChildPath 'lib/AdLab.psd1')
+        $defined = Select-String -Path (Join-Path -Path $root -ChildPath 'lib/AdLab.psm1') -Pattern '^function (\S+)' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }
+        @($manifest.FunctionsToExport | Sort-Object) | Should -Be @($defined | Sort-Object)
+    }
+}
+
+Describe 'Get-LabSecretSpec' {
+    It 'covers every secret in Lab.psd1 and keeps account names out of passwords' {
+        $spec = Get-LabSecretSpec -Config $config
+        foreach ($key in @($config.Forest.AdminSecret, $config.Child.AdminSecret, $config.Forest.DsrmSecret, $config.Child.DsrmSecret))
+        {
+            $spec[$key] | Should -Contain 'Administrator'
+        }
+        foreach ($account in $config.Accounts)
+        {
+            $spec[$account.Secret] | Should -Contain $account.Sam
+        }
+        @((New-LabSecretSet -Config $config).Keys | Sort-Object) | Should -Be @($spec.Keys | Sort-Object)
+    }
+}
+
+Describe 'Get-LabVMOwnership' {
+    BeforeAll {
+        # Hyper-V isn't available on the test runners, so stand in for its commands.
+        function global:Get-VM
+        {
+            param($Name, $ErrorAction)
+        }
+        function global:Get-VMHardDiskDrive
+        {
+            param($VMName)
+        }
+        $vmRoot = 'C:\lab\vms'
+    }
+
+    AfterAll {
+        Remove-Item -Path Function:\Get-VM, Function:\Get-VMHardDiskDrive
+    }
+
+    It 'returns Missing when there is no VM' {
+        Mock -ModuleName AdLab Get-VM { }
+        Get-LabVMOwnership -Name 'DC1' -VmRoot $vmRoot | Should -Be 'Missing'
+    }
+
+    It 'returns Owned when the configuration and every disk are under VmRoot' {
+        Mock -ModuleName AdLab Get-VM { [pscustomobject] @{ ConfigurationLocation = 'C:\lab\vms\DC1' } }
+        Mock -ModuleName AdLab Get-VMHardDiskDrive { [pscustomobject] @{ Path = 'C:\lab\vms\DC1\DC1.vhdx' } }
+        Get-LabVMOwnership -Name 'DC1' -VmRoot $vmRoot | Should -Be 'Owned'
+    }
+
+    It 'returns Foreign for a VM without disks' {
+        Mock -ModuleName AdLab Get-VM { [pscustomobject] @{ ConfigurationLocation = 'C:\lab\vms\DC1' } }
+        Mock -ModuleName AdLab Get-VMHardDiskDrive { }
+        Get-LabVMOwnership -Name 'DC1' -VmRoot $vmRoot | Should -Be 'Foreign'
+    }
+
+    It 'returns Foreign when a disk or the configuration is elsewhere' {
+        Mock -ModuleName AdLab Get-VM { [pscustomobject] @{ ConfigurationLocation = 'C:\lab\vms\DC1' } }
+        Mock -ModuleName AdLab Get-VMHardDiskDrive { [pscustomobject] @{ Path = 'D:\other\DC1.vhdx' } }
+        Get-LabVMOwnership -Name 'DC1' -VmRoot $vmRoot | Should -Be 'Foreign'
+
+        Mock -ModuleName AdLab Get-VM { [pscustomobject] @{ ConfigurationLocation = 'C:\lab\vms-old\DC1' } }
+        Mock -ModuleName AdLab Get-VMHardDiskDrive { [pscustomobject] @{ Path = 'C:\lab\vms\DC1\DC1.vhdx' } }
+        Get-LabVMOwnership -Name 'DC1' -VmRoot $vmRoot | Should -Be 'Foreign'
     }
 }

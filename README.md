@@ -199,13 +199,16 @@ different `matrix.config`.
 Install-Module Pester -MinimumVersion 5.6 -Scope CurrentUser
 Install-Module PSScriptAnalyzer -Scope CurrentUser
 Invoke-Pester ./tests
-Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+./tests/Invoke-ScriptAnalysis.ps1
 ```
 
 The tests cover the parts that don't need Hyper-V. GitHub Actions runs them
 under both Windows PowerShell 5.1 and PowerShell 7. All PowerShell files are
 saved as UTF-8 with a byte-order mark, because Windows PowerShell 5.1 reads a
 file without one in the ANSI code page; a test checks this.
+
+`Invoke-ScriptAnalysis.ps1` retries the analysis in a new process when
+PSScriptAnalyzer fails internally, which `1.24.0` and `1.25.0` sometimes do.
 
 ## License
 

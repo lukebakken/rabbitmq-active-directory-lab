@@ -15,6 +15,9 @@ the same lab from nothing with one command.
 - Windows PowerShell 5.1 syntax everywhere, so that the scripts run on a
   stock Windows 11 and inside the guests. PowerShell 7 works too.
   PSScriptAnalyzer's compatible-syntax rule enforces 5.1 and 7.0
+- The code follows the PowerShell approved verbs, singular nouns,
+  comment-based help and `SupportsShouldProcess` for changes. The formatting
+  rules match the ones in `chocolatey-beam/au-packages`
 - All PowerShell files are UTF-8 with a byte-order mark. Without one,
   Windows PowerShell 5.1 reads them in the ANSI code page and `Jörg` breaks
 - Server Core by default, Desktop Experience with `-DesktopExperience`
@@ -58,9 +61,9 @@ and `-Stage` runs one stage.
 - `adlab.escript check`, `search`, `state` and `matrix` were run against the
   hand-built lab. The 80 matrix rows that the earlier script produced are
   identical; the passwordless cases match the earlier separate probe
-- The Pester tests pass under PowerShell 7 on Linux. Every PowerShell file
-  parses under Windows PowerShell 5.1, and the module's functions were run
-  under 5.1
+- The Pester tests and PSScriptAnalyzer pass under PowerShell `7.7.1` on
+  Linux. Every PowerShell file parses under Windows PowerShell 5.1, and the
+  module's functions that don't need Hyper-V were run under 5.1
 
 ## Still to verify on a Windows host
 

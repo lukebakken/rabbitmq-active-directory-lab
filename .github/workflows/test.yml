@@ -30,10 +30,7 @@ jobs:
           $r = Invoke-Pester -Path ./tests -Output Detailed -PassThru
           if ($r.FailedCount -gt 0) { exit 1 }
       - name: PSScriptAnalyzer
-        run: |
-          $issues = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
-          $issues | Format-Table -AutoSize -Wrap
-          if ($issues) { exit 1 }
+        run: ./tests/Invoke-ScriptAnalysis.ps1
 
   escript:
     runs-on: ubuntu-latest
