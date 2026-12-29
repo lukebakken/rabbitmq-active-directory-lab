@@ -70,13 +70,14 @@ and `-Stage` runs one stage.
 - Fixed during that run: `$PSScriptRoot` in parameter defaults, transcripts
   without `Write-Information` output, BITS failing when elevated, the
   `New-VHD` file name, and `bcdboot.exe` from the image failing on the host
+- `Stop-AdLab.ps1`, `Start-AdLab.ps1` and `Reset-AdLab.ps1` worked on the
+  built lab, and `check` passed after the reset
 - The Pester tests and PSScriptAnalyzer pass under PowerShell `7.7.1` on
   Linux and under Windows PowerShell 5.1
 
 ## Still to verify
 
-1. `Start-AdLab.ps1`, `Stop-AdLab.ps1`, `Reset-AdLab.ps1` and
-   `Remove-AdLab.ps1` on a built lab
+1. `Remove-AdLab.ps1`
 2. A build with `-DesktopExperience`
 3. Re-running a stage after it failed half-way, for example `Forest` between
    promotion and the restart
