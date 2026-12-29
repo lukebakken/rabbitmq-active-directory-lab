@@ -78,7 +78,8 @@ and `-Stage` runs `Preflight` and then one stage.
 - `Stop-AdLab.ps1`, `Start-AdLab.ps1` and `Reset-AdLab.ps1` worked on the
   built lab, and `check` passed after the reset. `Remove-AdLab.ps1` removed
   the VMs and their disks and kept the ISO, base image and secrets; it kept
-  the switch while other VMs used it
+  the switch while other VMs used it, and removed it and the host address
+  once they were gone
 - The Pester tests and PSScriptAnalyzer pass under PowerShell `7.7.1` on
   Linux and under Windows PowerShell 5.1
 
@@ -88,5 +89,5 @@ and `-Stage` runs `Preflight` and then one stage.
 2. Re-running a stage after it failed half-way, for example `Forest` between
    promotion and the restart
 3. A build run from PowerShell 7 itself
-4. Removing the switch, and `Remove-AdLab.ps1` with `-IncludeIso`,
-   `-IncludeBaseImages` or `-IncludeSecrets`
+4. `Remove-AdLab.ps1` with `-IncludeIso`, `-IncludeBaseImages` or
+   `-IncludeSecrets`

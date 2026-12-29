@@ -203,8 +203,8 @@ different `matrix.config`.
 - Re-running `Forest` or `Child` after promotion but before the restart
   probably fails; restart the VM by hand and run the stage again
 - A build run from PowerShell 7 itself is untested
-- Removing the switch, and `Remove-AdLab.ps1` with `-IncludeIso`,
-  `-IncludeBaseImages` or `-IncludeSecrets`, are untested
+- `Remove-AdLab.ps1` with `-IncludeIso`, `-IncludeBaseImages` or
+  `-IncludeSecrets` is untested
 
 ## Testing the scripts
 
