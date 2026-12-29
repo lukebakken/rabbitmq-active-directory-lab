@@ -6,7 +6,7 @@
 Builds the two-domain Active Directory lab on Hyper-V.
 
 .DESCRIPTION
-Runs every stage in order, or only the one named by -Stage. Each stage checks
+Runs every stage in order, or Preflight and then the stage named by -Stage. Each stage checks
 what already exists first, so a failed run can be started again.
 
 .PARAMETER Stage

@@ -23,11 +23,13 @@ against the lab it built; see [Known gaps](#known-gaps).
 
 - Windows 11 Pro, Enterprise or Education, with Hyper-V enabled
 - About 40 GB of free disk space and 9 GB of free memory
-- Windows PowerShell 5.1 (included with Windows) or PowerShell 7, run as Administrator
+- Windows PowerShell 5.1 (included with Windows), run as Administrator. The
+  scripts parse and their tests pass under PowerShell 7, but the build has
+  only been run under 5.1
 - For the escripts: WSL 2 in mirrored networking mode, with Erlang 27 installed in WSL
 - For the login matrix: a [`rabbitmq-server`](https://github.com/rabbitmq/rabbitmq-server) checkout in WSL with `deps/rabbitmq_auth_backend_ldap` built
 
-Clone this repository to a local NTFS drive on Windows, for example
+Clone this repository to a local NTFS or ReFS drive on Windows, for example
 `C:\src\rabbitmq-active-directory-lab`, not inside the WSL file system:
 Hyper-V can't keep VM disks on a network path. Everything the build creates
 goes into the repository's `lab` directory, which Git ignores. Pass
@@ -51,7 +53,7 @@ Server Core.
 
 The build runs these stages in order. Each one checks what already exists, so
 after a failure you can fix the cause and run the script again.
-`-Stage <name>` runs one stage on its own.
+`-Stage <name>` runs `Preflight` and then that one stage.
 
 1. `Preflight`: Hyper-V, disk space, memory, that the lab subnet is free, that
    no other VM uses the names `DC1` and `DC2`, and whether WSL is in
@@ -59,10 +61,11 @@ after a failure you can fix the cause and run the script again.
 2. `Iso`: downloads the Windows Server 2025 evaluation ISO from Microsoft and
    checks its SHA-256. Pass `-IsoPath` (and `-IsoSha256`) to use an ISO you
    already have
-3. `Secrets`: generates a random password for each administrator, Directory
-   Services Restore Mode and account, and saves them in `lab\secrets.clixml`,
-   encrypted with DPAPI so that only your Windows account on this computer
-   can read them
+3. `Secrets`: generates a random password for each domain administrator,
+   each Directory Services Restore Mode password and each account `Secret` in
+   `Lab.psd1` (accounts with the same `Secret` share a password), and saves
+   them in `lab\secrets.clixml`, encrypted with DPAPI so that only your
+   Windows account on this computer can read them
 4. `BaseImage`: applies the chosen edition to a new VHDX with a UEFI layout.
    This disk is never booted; each VM gets a differencing disk on top of it
 5. `Network`: creates the internal switch `ADLab` and gives the host
@@ -73,15 +76,18 @@ after a failure you can fix the cause and run the script again.
    the forest root, sets the lockout policy, adds the `corp.example.test` UPN
    suffix, allows simple binds over plain LDAP and creates the AMER accounts
 8. `Child`: the same for `DC2` and the `emea` child domain
-9. `Verify`: checks the accounts and lockout policies, then binds once as
-   `AMER\rmqlookup` on ports 389 and 3268 and reads `msDS-PrincipalName`
-10. `HandOff`: writes the passwords to `~/ad-lab-secrets.config` in WSL (mode
-    600) and prints the command that checks the lab from WSL
+9. `Verify`: checks that `DC1` ports 389 and 3268 and `DC2` port 389 answer,
+   checks the accounts and lockout policies, then binds as `AMER\rmqlookup`
+   on `DC1` port 389, `DC2` port 389 and `DC1` port 3268 and reads
+   `msDS-PrincipalName`
+10. `HandOff`: writes the administrator and account passwords to
+    `~/ad-lab-secrets.config` in the default WSL distribution (mode 600) and
+    prints the command that checks the lab from WSL
 11. `Baseline`: shuts down both DCs, checkpoints both as `baseline`, and
     starts them again
 
-A transcript of each run goes to `lab\logs`. No password is printed or put on
-a command line.
+A transcript of each `New-AdLab.ps1` run goes to `lab\logs`. No password is
+printed or put on a command line.
 
 ### The evaluation licence
 
@@ -93,20 +99,25 @@ the baseline checkpoint doesn't reset the clock.
 
 ## Day-to-day use
 
+In an elevated PowerShell window, run
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` once, then:
+
 ```powershell
 .\Start-AdLab.ps1    # DC1, then DC2, and waits until both answer
 .\Stop-AdLab.ps1     # DC2, then DC1
 .\Reset-AdLab.ps1    # back to the baseline checkpoint
-.\Remove-AdLab.ps1   # removes the VMs, their disks and the switch
+.\Remove-AdLab.ps1   # removes the VMs, their disks and, if nothing else uses it, the switch
 ```
 
 `Reset-AdLab.ps1` always restores both DCs together. Restoring only one would
 roll back its view of the directory while the other remembers the newer
 changes, and replication between them would stop.
 
-`Remove-AdLab.ps1` keeps the ISO, the base images and the secrets unless you
-add `-IncludeIso`, `-IncludeBaseImages` or `-IncludeSecrets`. It only removes
-VMs whose disks are under `lab\vms`.
+`Remove-AdLab.ps1` keeps the ISO, the base images, the secrets and `lab\logs`
+unless you add `-IncludeIso`, `-IncludeBaseImages` or `-IncludeSecrets`. It
+only removes VMs whose disks are under `lab\vms`, and keeps the `ADLab` switch
+while another VM uses it. It asks before each removal; add `-Confirm:$false`
+to skip the prompts. `Reset-AdLab.ps1` asks too.
 
 ## Accounts
 
@@ -164,8 +175,9 @@ gmake -C deps/rabbitmq_auth_backend_ldap
 escript "$E" matrix ~/ad-lab-secrets.config "$(git rev-parse --short HEAD)" > matrix.tsv
 ```
 
-Each line has the plugin configuration, the login name, the password key,
-the result, the DN or the reason, and the `badPwdCount` and `lockoutTime` of
+The first line is a header. Each line after it has the label given on the
+command line, the plugin configuration, the login name, the password key, the
+number of attempts, the result, the DN or the reason, and the `badPwdCount` and `lockoutTime` of
 each watched account before and after. Watched accounts are unlocked and
 their `badPwdCount` is reset between cases. Set `ADLAB_MATRIX` to use a
 different `matrix.config`.
@@ -180,7 +192,8 @@ different `matrix.config`.
   directory
 - Passwords exist only in `lab\secrets.clixml`, in `~/ad-lab-secrets.config`
   in WSL and on the VMs. The `unattend.xml` that carries the Administrator
-  password is deleted on the VM's first connection over PowerShell Direct
+  password is deleted when the `Forest` or `Child` stage first configures
+  that VM
 - The scripts don't change WinRM, `TrustedHosts` or CredSSP on the host
 
 ## Known gaps
@@ -189,13 +202,16 @@ different `matrix.config`.
   `-DesktopExperience` is untested
 - Re-running `Forest` or `Child` after promotion but before the restart
   probably fails; restart the VM by hand and run the stage again
+- A build run from PowerShell 7 itself is untested
+- Removing the switch, and `Remove-AdLab.ps1` with `-IncludeIso`,
+  `-IncludeBaseImages` or `-IncludeSecrets`, are untested
 
 ## Testing the scripts
 
 ```powershell
-Install-Module Pester -MinimumVersion 5.6 -Scope CurrentUser
+Install-Module Pester -MinimumVersion 5.6 -Scope CurrentUser -Force -SkipPublisherCheck
 Install-Module PSScriptAnalyzer -Scope CurrentUser
-Invoke-Pester ./tests
+Import-Module Pester -MinimumVersion 5.6; Invoke-Pester ./tests
 ./tests/Invoke-ScriptAnalysis.ps1
 ```
 

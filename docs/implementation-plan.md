@@ -13,8 +13,9 @@ the same lab from nothing with one command.
   no longer maintained, and a Packer template would still need everything
   that happens after the first boot
 - Windows PowerShell 5.1 syntax everywhere, so that the scripts run on a
-  stock Windows 11 and inside the guests. PowerShell 7 works too.
-  PSScriptAnalyzer's compatible-syntax rule enforces 5.1 and 7.0
+  stock Windows 11 and inside the guests. The tests also run under
+  PowerShell 7. PSScriptAnalyzer's compatible-syntax rule enforces 5.1, 7.0
+  and 7.4
 - The code follows the PowerShell approved verbs, singular nouns,
   comment-based help and `SupportsShouldProcess` for changes. The formatting
   rules match the ones in `chocolatey-beam/au-packages`
@@ -29,8 +30,9 @@ the same lab from nothing with one command.
   remoting changes and the VMs need no network path to the host beyond the
   lab switch
 - Passwords are generated per lab, stored with DPAPI in
-  `lab\secrets.clixml`, passed to the guests as `PSCredential` arguments and
-  to WSL through a pipe into a mode 600 file. They never appear on a command
+  `lab\secrets.clixml`, passed to the guests as `PSCredential` arguments,
+  except the Administrator password, which goes in `unattend.xml`, and to
+  WSL through a pipe into a mode 600 file. They never appear on a command
   line, in the repository or in the transcript
 - Generated passwords are ASCII, avoid quotes, backslashes, XML
   metacharacters and `$`, and contain no three-character piece of the account
@@ -54,7 +56,7 @@ the same lab from nothing with one command.
 `Preflight`, `Iso`, `Secrets`, `BaseImage`, `Network`, `VMs`, `Forest`,
 `Child`, `Verify`, `HandOff` and `Baseline`, as described in the README.
 Each stage checks the current state first, so a failed run can be restarted,
-and `-Stage` runs one stage.
+and `-Stage` runs `Preflight` and then one stage.
 
 ## Verification so far
 
@@ -64,12 +66,15 @@ and `-Stage` runs one stage.
   reboots worked over PowerShell Direct, and simple binds worked after the
   LDAP signing change without a restart
 - From WSL, `adlab.escript check` passed, port 3268 answered on both DCs, and
-  `matrix` ran 154 cases with the same pattern as on the hand-built lab:
-  the passwordless logins that succeed are the same, and the watched
-  accounts end with `badPwdCount` 0
+  `matrix` ran 154 cases. The passwordless logins that succeed are all in
+  the `*-otherbind` configurations, and the watched accounts end with
+  `badPwdCount` 0
 - Fixed during that run: `$PSScriptRoot` in parameter defaults, transcripts
   without `Write-Information` output, BITS failing when elevated, the
-  `New-VHD` file name, and `bcdboot.exe` from the image failing on the host
+  `New-VHD` file name, `bcdboot.exe` from the image failing on the host, a
+  second MSR partition, drive letters left behind after `Dismount-VHD`,
+  letters mapped in the unelevated session, Explorer reacting to a temporary
+  drive letter, and the AD module's warning about the `AD:` drive
 - `Stop-AdLab.ps1`, `Start-AdLab.ps1` and `Reset-AdLab.ps1` worked on the
   built lab, and `check` passed after the reset. `Remove-AdLab.ps1` removed
   the VMs and their disks and kept the ISO, base image and secrets; it kept
@@ -82,3 +87,6 @@ and `-Stage` runs one stage.
 1. A build with `-DesktopExperience`
 2. Re-running a stage after it failed half-way, for example `Forest` between
    promotion and the restart
+3. A build run from PowerShell 7 itself
+4. Removing the switch, and `Remove-AdLab.ps1` with `-IncludeIso`,
+   `-IncludeBaseImages` or `-IncludeSecrets`

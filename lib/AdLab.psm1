@@ -882,8 +882,8 @@ function Save-LabIso
     [void] (New-Item -ItemType Directory -Force -Path $dir)
     $partial = $path + '.partial'
     Write-LabMessage -Message "Downloading $($Config.Iso.Url)"
-    # Start-BitsTransfer fails with E_HANDLE in an elevated session, and the
-    # progress bar makes Invoke-WebRequest in Windows PowerShell 5.1 very slow.
+    # Start-BitsTransfer failed with E_HANDLE when elevated in the first build,
+    # and the progress bar makes Invoke-WebRequest in Windows PowerShell 5.1 very slow.
     $progress = $ProgressPreference
     $ProgressPreference = 'SilentlyContinue'
     try
@@ -911,8 +911,8 @@ function New-LabBaseImage
     Applies one Windows image from the ISO to a new, never-booted VHDX with a UEFI layout.
 
     .DESCRIPTION
-    The partition layout is the one in Microsoft's "Capture and apply Windows
-    images" guide. The finished disk is marked read-only, because every lab VM
+    The layout is MSR, EFI and Windows: `convert gpt` creates the MSR partition
+    first. The finished disk is marked read-only, because every lab VM
     uses it as the parent of a differencing disk.
     #>
     [CmdletBinding(SupportsShouldProcess)]
@@ -959,12 +959,13 @@ function New-LabBaseImage
         $partial = [System.IO.Path]::ChangeExtension($Path, '.partial.vhdx')
         if (Test-Path -LiteralPath $partial)
         {
+            # A run that was killed may have left it attached.
+            Dismount-VHD -Path $partial -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath $partial -Force
         }
         [void] (New-Item -ItemType Directory -Force -Path (Split-Path -Path $Path -Parent))
         [void] (New-VHD -Path $partial -SizeBytes $SizeBytes -Dynamic)
         $disk = Mount-VHD -Path $partial -NoDriveLetter -Passthru | Get-Disk
-        $letters = @()
         try
         {
             $used = @([System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
@@ -1020,9 +1021,8 @@ function New-LabBaseImage
         finally
         {
             # Windows keeps a letter given to an EFI partition after the disk is gone.
-            foreach ($letter in $letters)
-            {
-                [void] (& mountvol.exe "${letter}:" /D)
+            Get-Partition -DiskNumber $disk.Number | Where-Object { $_.DriveLetter } | ForEach-Object {
+                [void] (& mountvol.exe "$($_.DriveLetter):" /D)
             }
             Dismount-VHD -Path $partial
         }
@@ -1082,6 +1082,7 @@ function New-LabVM
     # A disk without a VM is left over from a failed run and may have booted.
     if (Test-Path -LiteralPath $vhd)
     {
+        Dismount-VHD -Path $vhd -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $vhd -Force
     }
     [void] (New-Item -ItemType Directory -Force -Path $dir)
@@ -1090,10 +1091,10 @@ function New-LabVM
     $template = Get-Content -LiteralPath $TemplatePath -Raw -Encoding UTF8
     $xml = ConvertTo-LabUnattendXml -Template $template -ComputerName $name -TimeZone $Config.Vm.TimeZone `
         -AdministratorPassword $SecretSet[$Domain.AdminSecret]
-    $disk = Mount-VHD -Path $vhd -NoDriveLetter -Passthru | Get-Disk
     # A folder rather than a drive letter, so that Explorer doesn't react to a new drive.
     $mount = Join-Path -Path $dir -ChildPath 'mount'
     [void] (New-Item -ItemType Directory -Force -Path $mount)
+    $disk = Mount-VHD -Path $vhd -NoDriveLetter -Passthru | Get-Disk
     $partition = $null
     try
     {
