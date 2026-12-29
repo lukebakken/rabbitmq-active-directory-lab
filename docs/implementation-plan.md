@@ -71,13 +71,14 @@ and `-Stage` runs one stage.
   without `Write-Information` output, BITS failing when elevated, the
   `New-VHD` file name, and `bcdboot.exe` from the image failing on the host
 - `Stop-AdLab.ps1`, `Start-AdLab.ps1` and `Reset-AdLab.ps1` worked on the
-  built lab, and `check` passed after the reset
+  built lab, and `check` passed after the reset. `Remove-AdLab.ps1` removed
+  the VMs and their disks and kept the ISO, base image and secrets; it kept
+  the switch while other VMs used it
 - The Pester tests and PSScriptAnalyzer pass under PowerShell `7.7.1` on
   Linux and under Windows PowerShell 5.1
 
 ## Still to verify
 
-1. `Remove-AdLab.ps1`
-2. A build with `-DesktopExperience`
-3. Re-running a stage after it failed half-way, for example `Forest` between
+1. A build with `-DesktopExperience`
+2. Re-running a stage after it failed half-way, for example `Forest` between
    promotion and the restart
