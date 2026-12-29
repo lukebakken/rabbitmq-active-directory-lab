@@ -58,22 +58,25 @@ and `-Stage` runs one stage.
 
 ## Verification so far
 
-- `adlab.escript check`, `search`, `state` and `matrix` were run against the
-  hand-built lab. The 80 matrix rows that the earlier script produced are
-  identical; the passwordless cases match the earlier separate probe
+- The full build ran stage by stage on a Windows 11 Pro host on 2026-12-28,
+  Server Core, from an elevated PowerShell 7 window that started Windows
+  PowerShell 5.1. Both VMs booted with Secure Boot, promotion and the
+  reboots worked over PowerShell Direct, and simple binds worked after the
+  LDAP signing change without a restart
+- From WSL, `adlab.escript check` passed, port 3268 answered on both DCs, and
+  `matrix` ran 154 cases with the same pattern as on the hand-built lab:
+  the passwordless logins that succeed are the same, and the watched
+  accounts end with `badPwdCount` 0
+- Fixed during that run: `$PSScriptRoot` in parameter defaults, transcripts
+  without `Write-Information` output, BITS failing when elevated, the
+  `New-VHD` file name, and `bcdboot.exe` from the image failing on the host
 - The Pester tests and PSScriptAnalyzer pass under PowerShell `7.7.1` on
-  Linux. Every PowerShell file parses under Windows PowerShell 5.1, and the
-  module's functions that don't need Hyper-V were run under 5.1
+  Linux and under Windows PowerShell 5.1
 
-## Still to verify on a Windows host
+## Still to verify
 
-1. `BaseImage`: the diskpart layout, `dism.exe /Apply-Image` and `bcdboot`,
-   then a VM booting from a differencing disk with the `unattend.xml`
-2. `Forest` and `Child`: promotion over PowerShell Direct, the reboots, and
-   the credential switch from the local to the domain administrator
-3. The LDAP signing change: the existing contents of `GptTmpl.inf` in a new
-   Windows Server 2025 forest, and whether simple binds work after
-   `gpupdate` without a restart
-4. The Windows Firewall on the Public network profile
-5. `HandOff` from an elevated window, where `wsl.exe` has to find the same
-   user's distribution
+1. `Start-AdLab.ps1`, `Stop-AdLab.ps1`, `Reset-AdLab.ps1` and
+   `Remove-AdLab.ps1` on a built lab
+2. A build with `-DesktopExperience`
+3. Re-running a stage after it failed half-way, for example `Forest` between
+   promotion and the restart

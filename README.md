@@ -16,9 +16,8 @@ default, with 2 vCPUs and 4 GB of memory each. They're connected only to an
 internal Hyper-V switch with no NAT, so nothing outside the host can reach
 them and they can't reach anything beyond the host.
 
-Status: the escripts have been run against a lab built by hand. The
-PowerShell build hasn't yet been run end to end; see
-[Known gaps](#known-gaps).
+Status: the PowerShell build has run end to end once, and the escripts pass
+against the lab it built; see [Known gaps](#known-gaps).
 
 ## Requirements
 
@@ -186,12 +185,10 @@ different `matrix.config`.
 
 ## Known gaps
 
-- The PowerShell build hasn't been run end to end yet. Expect fixes after the
-  first full run
-- The UEFI partition layout of the base image, and booting a VM from a
-  differencing disk on top of it, are untested
-- Whether the Windows Firewall rules for AD DS apply while the lab network is
-  on the Public profile is untested; a lab built by hand worked
+- The build has run end to end once, with Server Core. A build with
+  `-DesktopExperience` is untested
+- Re-running `Forest` or `Child` after promotion but before the restart
+  probably fails; restart the VM by hand and run the stage again
 
 ## Testing the scripts
 

@@ -1339,6 +1339,8 @@ function Wait-LabDomain
     $root = Wait-LabGuest -VMName $Domain.VMName -Credential $cred -Activity 'Active Directory Web Services' `
         -ArgumentList @($Domain.Address) -ScriptBlock {
         param($Server)
+        # Without this, loading the module before ADWS is up prints a warning about the AD: drive.
+        $env:ADPS_LoadDefaultDrive = 0
         (Get-ADDomain -Server $Server -ErrorAction Stop).DNSRoot
     }
     if ($root -ne $Domain.DnsName)
